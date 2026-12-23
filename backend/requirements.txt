@@ -1,0 +1,8 @@
+starlette>=0.40.0
+uvicorn>=0.30.0
+python-multipart>=0.0.9
+scikit-learn>=1.5.0
+numpy>=1.26.0
+requests>=2.31.0
+# Optional for PostgreSQL production adapter:
+# psycopg[binary]>=3.2.0

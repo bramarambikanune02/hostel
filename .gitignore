@@ -1,0 +1,33 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Local SQLite database & uploaded files
+backend/data/
+backend/uploads/*
+!backend/uploads/.gitkeep
+*.db
+*.db-wal
+*.db-shm
+
+# Node / Vite frontend
+frontend/node_modules/
+frontend/dist/
+node_modules/
+dist/
+*.log
+*.tsbuildinfo
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
