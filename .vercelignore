@@ -1,0 +1,11 @@
+backend/data
+backend/uploads/*
+!backend/uploads/.gitkeep
+backend/test_e2e.py
+__pycache__
+*.pyc
+*.db
+*.db-wal
+*.db-shm
+.git
+.env

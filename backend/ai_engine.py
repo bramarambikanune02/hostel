@@ -11,16 +11,22 @@ Combines:
 from __future__ import annotations
 
 import json
+import math
 import re
 import sqlite3
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
-import numpy as np
 import requests
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.metrics.pairwise import cosine_similarity
+
+try:
+    from sklearn.feature_extraction.text import TfidfVectorizer
+    from sklearn.metrics.pairwise import cosine_similarity
+
+    _HAS_SKLEARN = True
+except ImportError:
+    _HAS_SKLEARN = False
 
 from config import (
     COMPLAINT_CATEGORIES,
@@ -827,6 +833,46 @@ def analyze_complaint(
     }
 
 
+def _word_ngrams(text: str) -> Counter:
+    toks = text.split()
+    grams: List[str] = list(toks)
+    grams.extend(f"{toks[i]} {toks[i + 1]}" for i in range(len(toks) - 1))
+    return Counter(grams)
+
+
+def _char_ngrams(text: str) -> Counter:
+    grams: List[str] = []
+    for tok in text.split():
+        padded = f" {tok} "
+        for n in (3, 4, 5):
+            if len(padded) >= n:
+                grams.extend(padded[i : i + n] for i in range(len(padded) - n + 1))
+    return Counter(grams)
+
+
+def _pure_tfidf_cosine(tokenizer, corpus: List[str]) -> List[float]:
+    n_docs = len(corpus)
+    tfs = [tokenizer(doc) for doc in corpus]
+    df: Counter = Counter()
+    for tf in tfs:
+        for term in tf:
+            df[term] += 1
+    idf = {term: math.log((1 + n_docs) / (1 + count)) + 1.0 for term, count in df.items()}
+
+    def vectorize(tf: Counter) -> Tuple[Dict[str, float], float]:
+        vec = {term: freq * idf[term] for term, freq in tf.items()}
+        norm = math.sqrt(sum(v * v for v in vec.values())) or 1.0
+        return vec, norm
+
+    q_vec, q_norm = vectorize(tfs[0])
+    sims: List[float] = []
+    for tf in tfs[1:]:
+        d_vec, d_norm = vectorize(tf)
+        dot = sum(val * d_vec.get(term, 0.0) for term, val in q_vec.items())
+        sims.append(dot / (q_norm * d_norm))
+    return sims
+
+
 def _normalize_for_similarity(text: str) -> str:
     clean = re.sub(r"[^a-z0-9\u0900-\u097F\u0C00-\u0C7F\s]", " ", text.lower())
     tokens = [t for t in clean.split() if len(t) > 1 and t not in STOPWORDS]
@@ -905,13 +951,18 @@ def find_similar_complaints(
     corpus = [query_text] + docs
 
     try:
-        word_vec = TfidfVectorizer(ngram_range=(1, 2), min_df=1)
-        w_mat = word_vec.fit_transform(corpus)
-        word_sims = cosine_similarity(w_mat[0:1], w_mat[1:]).flatten()
+        if _HAS_SKLEARN:
+            word_vec = TfidfVectorizer(ngram_range=(1, 2), min_df=1)
+            w_mat = word_vec.fit_transform(corpus)
+            word_sims = [float(x) for x in cosine_similarity(w_mat[0:1], w_mat[1:]).flatten()]
 
-        char_vec = TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), min_df=1)
-        c_mat = char_vec.fit_transform(corpus)
-        char_sims = cosine_similarity(c_mat[0:1], c_mat[1:]).flatten()
+            char_vec = TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), min_df=1)
+            c_mat = char_vec.fit_transform(corpus)
+            char_sims = [float(x) for x in cosine_similarity(c_mat[0:1], c_mat[1:]).flatten()]
+        else:
+            # Lightweight pure-Python TF-IDF + char n-gram cosine similarity (serverless-friendly)
+            word_sims = _pure_tfidf_cosine(_word_ngrams, corpus)
+            char_sims = _pure_tfidf_cosine(_char_ngrams, corpus)
     except Exception:
         return []
 

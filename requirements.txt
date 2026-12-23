@@ -1,0 +1,4 @@
+# Lightweight Vercel serverless dependencies (pure-Python TF-IDF fallback used automatically)
+starlette>=0.40.0
+python-multipart>=0.0.9
+requests>=2.31.0

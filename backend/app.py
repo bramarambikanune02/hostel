@@ -33,6 +33,7 @@ from config import (
     CORS_ORIGINS,
     DEFAULT_EMERGENCY_CONTACTS,
     EMERGENCY_CATEGORIES,
+    IS_VERCEL,
     OUTPASS_TYPES,
     PRIORITIES,
     ROLE_DEPT_ADMIN,
@@ -1956,6 +1957,9 @@ async def serve_spa(request: Request) -> Response:
 async def lifespan(app: Starlette):
     init_db()
     seed_if_empty()
+    if IS_VERCEL:
+        yield
+        return
     stop_event = asyncio.Event()
     task = asyncio.create_task(sla_background_loop(stop_event))
     try:

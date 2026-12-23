@@ -7,8 +7,11 @@ from pathlib import Path
 from typing import Dict, List
 
 BASE_DIR = Path(__file__).resolve().parent
-DATA_DIR = Path(os.getenv("DATA_DIR", str(BASE_DIR / "data")))
-UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", str(BASE_DIR / "uploads")))
+IS_VERCEL = bool(os.getenv("VERCEL") or os.getenv("VERCEL_ENV"))
+_default_data_dir = "/tmp/hostel_ai_data" if IS_VERCEL else str(BASE_DIR / "data")
+_default_upload_dir = "/tmp/hostel_ai_uploads" if IS_VERCEL else str(BASE_DIR / "uploads")
+DATA_DIR = Path(os.getenv("DATA_DIR", _default_data_dir))
+UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", _default_upload_dir))
 DB_PATH = Path(os.getenv("SQLITE_DB_PATH", str(DATA_DIR / "hostel_ai.db")))
 DATABASE_URL = os.getenv("DATABASE_URL", "")  # Optional PostgreSQL URL for production
 
@@ -29,6 +32,9 @@ CORS_ORIGINS = [
     ).split(",")
     if origin.strip()
 ]
+_vercel_url = os.getenv("VERCEL_URL", "").strip()
+if _vercel_url and f"https://{_vercel_url}" not in CORS_ORIGINS:
+    CORS_ORIGINS.append(f"https://{_vercel_url}")
 
 # Session & Upload Security
 SESSION_TTL_HOURS = int(os.getenv("SESSION_TTL_HOURS", "24"))
